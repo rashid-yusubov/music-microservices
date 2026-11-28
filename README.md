@@ -260,14 +260,11 @@ docker compose down
 
 ## 🧪 Запуск автоматических тестов
 
-В проекте реализован полный набор модульных и интеграционных тестов с использованием фреймворка **pytest** и **FastAPI TestClient**. 
+В проекте реализован полный набор тестов всех трех уровней пирамиды тестирования (Unit, Интеграционные, Компонентные) с использованием фреймворка **pytest**: 
 
-Тесты проверяют:
-- Полное соблюдение межсервисных контрактов (Catalog, Playlists, Subscription, Favorites, Playback).
-- Корректность валидации и генерации JWT токенов.
-- Сценарии ошибок (`400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`, `502 Bad Gateway`, `503 Service Unavailable`).
-- Сохранение и персистентность данных в SQLite.
-- Идемпотентность и обработку асинхронных событий RabbitMQ.
+1. **Модульные тесты (Unit Tests)** — изолированное тестирование бизнес-логики сервисов (`PlaylistService`, `SubscriptionService`), калькуляции сроков подписок, валидации DTO, прав доступа и парсинга JWT с использованием моков (`unittest.mock`), без обращения к сети и файловой системе.
+2. **Интеграционные тесты (Integration Tests)** — тестирование межсервисного взаимодействия (синхронные HTTP-вызовы между сервисами через `CatalogGateway`/`SubscriptionGateway`, очереди RabbitMQ, персистентность данных в SQLite).
+3. **Компонентные тесты (Component / API End-to-End)** — сквозное тестирование микросервисов через их публичные REST API с помощью `FastAPI TestClient`.
 
 ### Запуск тестов локально:
 ```bash
@@ -280,19 +277,29 @@ docker compose down
 # 2. Установка зависимостей
 pip install -r requirements-dev.txt
 
-# 3. Запуск тестов
+# 3. Запуск только модульных тестов (Unit):
+pytest -v tests/test_unit_playlists.py tests/test_unit_subscription.py
+
+# 4. Запуск только компонентных сценарных тестов (Component):
+pytest -v tests/test_component_playlists.py tests/test_component_subscription.py
+
+# 5. Запуск всех 55 тестов пирамиды (Unit + Integration + Component):
 pytest -v
 ```
 
-Все 28 тестов выполняются успешно:
+Все 55 тестов выполняются успешно:
 ```text
-tests/test_catalog.py ......................... PASSED [ 25%]
-tests/test_favorites_integration.py .......... PASSED [ 32%]
-tests/test_playback.py ........................ PASSED [ 60%]
-tests/test_playlists.py ....................... PASSED [ 85%]
-tests/test_subscription.py .................... PASSED [100%]
+tests/test_catalog.py ......................... PASSED [ 12%]
+tests/test_component_playlists.py ............. PASSED [ 18%]
+tests/test_component_subscription.py .......... PASSED [ 23%]
+tests/test_favorites_integration.py .......... PASSED [ 27%]
+tests/test_playback.py ........................ PASSED [ 41%]
+tests/test_playlists.py ....................... PASSED [ 54%]
+tests/test_subscription.py .................... PASSED [ 61%]
+tests/test_unit_playlists.py .................. PASSED [ 83%]
+tests/test_unit_subscription.py ............... PASSED [100%]
 
-======================== 28 passed in 5.5s ========================
+======================== 55 passed in 5.8s ========================
 ```
 
 ---
@@ -410,13 +417,17 @@ c:\music-microservices\
 │       ├── models.py
 │       ├── repository.py
 │       └── service.py
-├── tests/                         # Модульные и интеграционные тесты
+├── tests/                         # Автотесты (Unit, Integration, Component)
 │   ├── conftest.py                # Общие фикстуры, seed UUID и генераторы JWT
-│   ├── test_catalog.py
-│   ├── test_favorites_integration.py
-│   ├── test_playback.py
-│   ├── test_playlists.py
-│   └── test_subscription.py
+│   ├── test_catalog.py            # API тесты Catalog Service
+│   ├── test_favorites_integration.py # Integration тесты Favorites Service
+│   ├── test_playback.py           # Integration тесты Playback Service
+│   ├── test_playlists.py          # API тесты Playlists Service
+│   ├── test_subscription.py       # API тесты Subscription Service
+│   ├── test_unit_playlists.py     # Unit тесты бизнес-логики Playlists Service
+│   ├── test_unit_subscription.py  # Unit тесты бизнес-логики Subscription Service
+│   ├── test_component_playlists.py # Компонентные сценарные тесты Playlists Service
+│   └── test_component_subscription.py # Компонентные сценарные тесты Subscription Service
 ├── docs/
 │   └── integration-contract.md    # Спецификация межсервисных контрактов
 ├── scripts/
