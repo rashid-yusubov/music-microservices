@@ -29,3 +29,22 @@ jobs:
 
       - name: Run Favorites Service tests
         run: python -m pytest tests/test_favorites_integration.py -v
+
+      - name: Login to Docker Hub
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/practice9-trisvetov')
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Tag Docker image
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/practice9-trisvetov')
+        run: |
+          docker tag favorites-service:ci shylit/music-favorites-service:latest
+          docker tag favorites-service:ci shylit/music-favorites-service:${{ github.sha }}
+
+      - name: Push Docker image
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/practice9-trisvetov')
+        run: |
+          docker push shylit/music-favorites-service:latest
+          docker push shylit/music-favorites-service:${{ github.sha }}
