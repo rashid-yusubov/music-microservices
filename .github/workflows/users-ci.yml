@@ -1,0 +1,33 @@
+name: Users Service CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build Docker image
+        run: docker build -t users-service:ci ./users-service
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r users-service/requirements.txt
+          pip install pytest
+
+      - name: Run Users Service tests
+        env:
+          JWT_SECRET_KEY: test-not-for-production-unique-long-secret-32
+        run: python -m pytest users-service/tests/test_users.py -v

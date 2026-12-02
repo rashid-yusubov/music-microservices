@@ -1,0 +1,50 @@
+name: Favorites Service CI/CD
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build Docker image
+        run: docker build -t favorites-service:ci ./favorites-service
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+          pip install -r favorites-service/requirements.txt
+
+      - name: Run Favorites Service tests
+        run: python -m pytest tests/test_favorites_integration.py -v
+
+      - name: Login to Docker Hub
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/practice9-trisvetov')
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Tag Docker image
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/practice9-trisvetov')
+        run: |
+          docker tag favorites-service:ci shylit/music-favorites-service:latest
+          docker tag favorites-service:ci shylit/music-favorites-service:${{ github.sha }}
+
+      - name: Push Docker image
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/practice9-trisvetov')
+        run: |
+          docker push shylit/music-favorites-service:latest
+          docker push shylit/music-favorites-service:${{ github.sha }}
