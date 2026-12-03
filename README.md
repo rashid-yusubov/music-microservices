@@ -439,3 +439,17 @@ c:\music-microservices\
 ├── requirements-dev.txt
 └── README.md
 ```
+
+---
+
+## 👨‍💻 Команда разработчиков
+
+<a href="https://github.com/rashid-yusubov/music-microservices/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=rashid-yusubov/music-microservices" />
+</a>
+
+## 📄 Лицензия
+
+Проект распространяется под лицензией MIT.
+
+Подробнее: [LICENSE](https://github.com/rashid-yusubov/music-microservices/blob/main/LICENSE)
