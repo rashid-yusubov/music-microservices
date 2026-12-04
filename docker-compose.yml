@@ -98,11 +98,13 @@ services:
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Задайте JWT_SECRET_KEY в .env}
       CATALOG_DB_PATH: /data/catalog.sqlite3
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/%2F
+      LOG_FILE_PATH: /var/log/app/app.log
     depends_on:
       rabbitmq:
         condition: service_healthy
     volumes:
       - catalog_data:/data
+      - ./logs/catalog-service:/var/log/app
     networks:
       - music-network
 
@@ -118,6 +120,7 @@ services:
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/%2F
       HTTP_TIMEOUT_SECONDS: "3"
       CONSUME_EVENTS: "true"
+      LOG_FILE_PATH: /var/log/app/app.log
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -127,6 +130,7 @@ services:
         condition: service_started
     volumes:
       - playback_data:/data
+      - ./logs/playback-service:/var/log/app
     networks:
       - music-network
 
@@ -139,11 +143,13 @@ services:
       PLAYLISTS_DB_PATH: /data/playlists.sqlite3
       CATALOG_URL: ${CATALOG_URL:-http://catalog-service:8003}
       HTTP_TIMEOUT_SECONDS: "3"
+      LOG_FILE_PATH: /var/log/app/app.log
     depends_on:
       catalog-service:
         condition: service_started
     volumes:
       - playlists_data:/data
+      - ./logs/playlists-service:/var/log/app
     networks:
       - music-network
 
@@ -154,8 +160,10 @@ services:
     environment:
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Задайте JWT_SECRET_KEY в .env}
       SUBSCRIPTION_DB_PATH: /data/subscription.sqlite3
+      LOG_FILE_PATH: /var/log/app/app.log
     volumes:
       - subscription_data:/data
+      - ./logs/subscription-service:/var/log/app
     networks:
       - music-network
 
@@ -166,6 +174,31 @@ services:
     volumes:
       - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
+    restart: unless-stopped
+    networks:
+      - music-network
+
+  loki:
+    image: grafana/loki:3.4.2
+    ports:
+      - "3100:3100"
+    command: -config.file=/etc/loki/local-config.yaml
+    volumes:
+      - ./observability/loki/loki-config.yml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
+    restart: unless-stopped
+    networks:
+      - music-network
+
+  promtail:
+    image: grafana/promtail:3.4.2
+    command: -config.file=/etc/promtail/config.yml
+    volumes:
+      - ./observability/promtail/promtail-config.yml:/etc/promtail/config.yml:ro
+      - ./logs:/var/log/services:ro
+      - promtail_positions:/positions
+    depends_on:
+      - loki
     restart: unless-stopped
     networks:
       - music-network
@@ -183,6 +216,7 @@ services:
       - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
     depends_on:
       - prometheus
+      - loki
     restart: unless-stopped
     networks:
       - music-network
@@ -197,6 +231,8 @@ volumes:
   favorites_data:
   prometheus_data:
   grafana_data:
+  loki_data:
+  promtail_positions:
 
 networks:
   music-network:
