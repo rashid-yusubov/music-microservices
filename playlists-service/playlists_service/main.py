@@ -1,15 +1,19 @@
 from contextlib import asynccontextmanager
+import logging
+import time
 from uuid import UUID
 
 from fastapi import FastAPI, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from prometheus_fastapi_instrumentator import Instrumentator
 
 from .auth import authenticated_user
 from .config import Settings
 from .database import Database
 from .errors import ApiError
 from .integrations import CatalogGateway
+from .logging_config import setup_logging
 from .models import (
     AddTrackRequest,
     CoverResponse,
@@ -47,6 +51,42 @@ def create_app(settings: Settings | None = None, catalog_gateway: CatalogGateway
         gateway.close()
 
     app = FastAPI(title="Playlists Service", version="1.0.0", lifespan=lifespan)
+    Instrumentator().instrument(app).expose(app)
+    logger = setup_logging()
+
+    @app.middleware("http")
+    async def log_requests(request: Request, call_next):
+        start_time = time.perf_counter()
+        status_code = 500
+
+        try:
+            response = await call_next(request)
+            status_code = response.status_code
+            return response
+
+        finally:
+            duration = round(
+                (time.perf_counter() - start_time) * 1000, 2
+            )
+
+            if request.url.path != "/metrics":
+                level = (
+                    logging.ERROR if status_code >= 500
+                    else logging.WARNING if status_code >= 400
+                    else logging.INFO
+                )
+
+                logger.log(
+                    level,
+                    "HTTP request processed",
+                    extra={
+                        "method": request.method,
+                        "path": request.url.path,
+                        "status": status_code,
+                        "duration_ms": duration,
+                    },
+                )
+
     app.state.service = service
     app.state.gateway = gateway
     app.state.settings = settings
